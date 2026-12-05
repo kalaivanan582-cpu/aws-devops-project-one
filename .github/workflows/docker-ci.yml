@@ -1,0 +1,68 @@
+
+name: Docker Build and Test CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docker-lab/**'
+      - '.github/workflows/docker-ci.yml'
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  docker-build-test:
+    name: Build and Test Docker Application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Check Docker version
+        run: docker --version
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t aws-devops-demo:latest \
+            ./docker-lab
+
+      - name: Run Docker container
+        run: |
+          docker run -d \
+            --name aws-devops-demo \
+            -p 8080:80 \
+            aws-devops-demo:latest
+
+      - name: Test application
+        run: |
+          for i in {1..10}; do
+            if curl --fail http://localhost:8080; then
+              echo "Application is working!"
+              exit 0
+            fi
+            echo "Waiting for Nginx..."
+            sleep 3
+          done
+
+          docker logs aws-devops-demo
+          exit 1
+
+      - name: Verify application content
+        run: |
+          curl --fail http://localhost:8080 | grep "Hello from AWS DevOps!"
+
+      - name: Cleanup Docker container
+        if: always()
+        run: |
+          docker rm -f aws-devops-demo || true
+
+      - name: Pipeline completed
+        run: echo "Docker CI pipeline completed successfully!"
+

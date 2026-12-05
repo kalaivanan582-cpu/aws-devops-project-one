@@ -1,5 +1,5 @@
 
-name: Docker Build and Test CI
+name: Docker Build Test and Push
 
 on:
   push:
@@ -16,8 +16,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  docker-build-test:
-    name: Build and Test Docker Application
+  docker-build-test-push:
+    name: Build Test and Push Docker Image
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +30,7 @@ jobs:
       - name: Build Docker image
         run: |
           docker build \
-            -t aws-devops-demo:latest \
+            -t kavan145/aws-devops-demo:latest \
             ./docker-lab
 
       - name: Run Docker container
@@ -38,7 +38,7 @@ jobs:
           docker run -d \
             --name aws-devops-demo \
             -p 8080:80 \
-            aws-devops-demo:latest
+            kavan145/aws-devops-demo:latest
 
       - name: Test application
         run: |
@@ -58,10 +58,20 @@ jobs:
         run: |
           curl --fail http://localhost:8080 | grep "Hello from AWS DevOps!"
 
+      - name: Login to Docker Hub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Docker image to Docker Hub
+        if: github.event_name != 'pull_request'
+        run: docker push kavan145/aws-devops-demo:latest
+
       - name: Cleanup Docker container
         if: always()
-        run: |
-          docker rm -f aws-devops-demo || true
+        run: docker rm -f aws-devops-demo || true
 
       - name: Pipeline completed
         run: echo "Docker CI pipeline completed successfully!"
